@@ -1,42 +1,54 @@
-# 🎙️ Multilingual Motor Claims Intake Agent
+# Multilingual motor claims intake
 
-A Python and Streamlit prototype demonstrating an **Agentic Workflow (Prompt Chaining)** designed to eliminate language barriers in First Notice of Loss (FNOL) insurance claims intake.
+**Dinesan Salimkumar** · [GitHub](https://github.com/Idineshs) · [LinkedIn](https://www.linkedin.com/in/idineshs/)
 
-The system ingests spoken accident reports in any native language, translates and normalizes the narrative into clear English, and extracts structured, schema-validated claim data ready for downstream insurance systems and handler triage.
+A caller says nobody was injured but never says whether the car can be driven. The correct next step is a follow-up question. This first notice of loss (FNOL) prototype preserves that uncertainty in an English draft for a claims handler.
 
-> **Builder Note & Privacy Disclaimer:** Built by **Dinesh**—a Data Engineer who started out in System Administration and learns new technologies hands-on out of genuine curiosity, experimenting with agentic workflows alongside **Claude** and **Gemini**. This repository is a local Proof of Concept (PoC) intended strictly for testing with **synthetic/fictional data**. Never record real customer Personally Identifiable Information (PII), policy numbers, or confidential company details using public API endpoints.
+![Fictional Spanish report with an unanswered vehicle condition question](demo.png)
 
----
+## Try the example
 
-## 🎯 Project Objective & Business Problem
-In motor insurance claims, non-native English speakers often struggle to report urgent incidents clearly under stress, leading to delayed FNOL logging, miscommunication, and costly third-party interpreter bottlenecks.
+From the project root with Python 3.11 or 3.12 on macOS or Linux, run
 
-**Ultimate Aim:**
-1. **Multilingual Voice Ingestion:** Capture spoken incident reports in any native language or regional accent.
-2. **Accurate English Normalization:** Translate the caller's statement into clear, domain-accurate English while preserving critical context.
-3. **Structured Field Extraction:** Automatically map unstructured spoken narratives into standardized database fields (vehicle details, incident timeline, damage description, and injury/urgency triage flags).
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest -v
+python -m streamlit run app.py
+```
 
----
+Select **Load fictional report**. The Spanish example should display **REVIEW** and a question about drivability. The translation and extracted fields in this example are predefined. Clear the session to remove the drafts from the app queue.
 
-## 🧠 Architecture: Deterministic Agentic Workflow vs. Autonomous Agent
-In regulated financial services and insurance environments, **deterministic workflows** are preferred over unconstrained autonomous agents for core data capture because every step must be predictable, repeatable, and auditable.
+## Voice workflow
 
-This prototype implements a **2-Stage Prompt Chaining Workflow**:
+```mermaid
+flowchart LR
+ A[Microphone] --> B[Explicit submission]
+ B --> C[Gemini transcription and translation]
+ C --> D[Gemini field extraction]
+ D --> E[Pydantic validation]
+ E --> F[Python priority rules]
+ G[Offline fixture] --> F
+ F --> H[Handler review]
+```
 
-```text
-[ Caller Audio (Any Language) ]
-               │
-               ▼
-┌─────────────────────────────────────────┐
-│  Step 1: Multimodal Ingestion &         │
-│  Native-to-English Translation          │  ◀── Gemini Multimodal LLM
-└─────────────────────────────────────────┘
-               │
-               ▼  (Normalized English Transcript)
-┌─────────────────────────────────────────┐
-│  Step 2: Structured Entity Extraction   │
-│  & Triage Flagging                      │  ◀── Gemini + Pydantic Schema
-└─────────────────────────────────────────┘
-               │
-               ▼
-[ Validated JSON Claim Record + UI Review ]
+1. Copy `.env.example` to `.env`. Set `GEMINI_API_KEY` and `GEMINI_MODEL` to a key and a model available to your account supporting audio input and structured JSON. Keep the key local.
+2. Restart Streamlit. Choose **Voice with Gemini** and grant microphone access on localhost or HTTPS.
+3. Record a fictional report under 5 MB. Try “My parked car was hit. Nobody was injured. The car cannot be driven.” Select **Submit to Gemini**. Confirm the original transcript, translation and suggested HIGH priority against the recording.
+
+Submission sends audio and text to Google and can incur charges. Never record actual claimants, identifiers or medical information. The app retains up to 20 drafts in session state and has no database. Clearing the session does not control provider retention.
+
+## What the handler sees
+
+| Evidence | Suggested priority |
+|---|---|
+| Injury or undrivable vehicle explicitly reported | HIGH |
+| At least one answer missing or unclear, neither affirmative | REVIEW |
+| Both explicitly denied | STANDARD |
+
+[The intake module](intake.py) validates both responses and assigns priority in Python. [Tests](test_intake.py) cover all nine combinations, malformed fields, a simulated two-call Gemini response and queue clearing. Schema checks cannot establish translation accuracy. A human must verify every draft. The demo does not dispatch assistance, adjudicate coverage or file claims.
+
+## Authorship
+
+© 2026 Dinesan Salimkumar. Please credit the original author and do not republish this project as your own. Development included assistance from Claude, Gemini and ChatGPT. Third-party components retain their respective terms.
