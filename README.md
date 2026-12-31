@@ -1,14 +1,32 @@
-# Multilingual motor claims intake
+# Multilingual motor claims voice agent
 
 **Dinesan Salimkumar** · [GitHub](https://github.com/Idineshs) · [LinkedIn](https://www.linkedin.com/in/idineshs/)
 
-A caller says nobody was injured but never says whether the car can be driven. The correct next step is a follow-up question. This first notice of loss (FNOL) prototype preserves that uncertainty in an English draft for a claims handler.
+[Architecture diagrams](docs/ARCHITECTURE.md) · [Phase chart and roadmap](docs/ROADMAP.md) · [Progress and test evidence](docs/PROGRESS.md)
 
-![Fictional Spanish report with an unanswered vehicle condition question](demo.png)
+**V1 is a working prototype. V2 is in Phase 0.** Use fictional reports only. A claims handler must verify every draft.
 
-## Try the example
+First Notification of Loss (FNOL) is the first report of an incident to an insurer. A caller might say nobody was hurt but leave out whether the car can be driven. This app keeps that answer unknown and prompts a handler to follow up.
 
-From the project root with Python 3.11 or 3.12 on macOS or Linux, run
+![Spanish example with REVIEW priority and a missing driveability answer](demo.png)
+
+## What works today
+
+- The offline example uses a predefined Spanish report, English translation and fields. It requires no API key.
+- The optional voice workflow sends a recorded clip to Gemini for transcription and translation. A second request extracts the policyholder name, registration, location, English summary, injury status and whether the vehicle is undrivable.
+- Pydantic checks the response structure. Python assigns a suggested priority. The Streamlit session holds the latest 20 drafts in memory.
+
+| Reported facts | Suggested priority |
+|---|---|
+| Injury or inability to drive the vehicle reported | HIGH |
+| Neither affirmative and at least one answer unknown | REVIEW |
+| Both explicitly denied | STANDARD |
+
+The app cannot file a claim, dispatch help or speak back to a caller. Translation accuracy and simultaneous live calls remain unverified.
+
+## Run V1 locally
+
+From the repository root on macOS or Linux, use Python 3.11 or 3.12.
 
 ```bash
 python3 -m venv .venv
@@ -18,37 +36,36 @@ python -m unittest -v
 python -m streamlit run app.py
 ```
 
-Select **Load fictional report**. The Spanish example should display **REVIEW** and a question about drivability. The translation and extracted fields in this example are predefined. Clear the session to remove the drafts from the app queue.
+Select **Load fictional report**. Check for **REVIEW** and a prompt about driving the vehicle. Clear the session to remove the drafts from the queue.
 
-## Voice workflow
+### Optional voice demo
+
+Create a local file named `.env` beside `app.py`. Replace both placeholders with credentials and a model available to your account that supports audio and structured JSON.
+
+```dotenv
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=your_model_here
+```
+
+Keep this file out of Git. Check current provider terms, pricing, quotas and retention before submitting. Restart Streamlit, choose **Voice with Gemini** and grant microphone access on localhost or HTTPS. Record a fictional clip up to 5,000,000 bytes. Submission sends audio and text to Google and may incur charges. Clearing the app session cannot delete provider copies.
+
+Try “My parked car was hit. Nobody was injured. The car cannot be driven.” Check the transcript, translation and expected HIGH priority against the recording.
+
+## Where V2 fits
+
+The goal is a standalone intake and follow-up platform. A customer could report an accident by voice, answer one question at a time and return later about the same claim. A handler could inspect evidence, correct the draft and approve a handover.
 
 ```mermaid
 flowchart LR
- A[Microphone] --> B[Explicit submission]
- B --> C[Gemini transcription and translation]
- C --> D[Gemini field extraction]
- D --> E[Pydantic validation]
- E --> F[Python priority rules]
- G[Offline fixture] --> F
- F --> H[Handler review]
+    C[Customer] <--> A[Voice intake]
+    A --> H[Handler review]
+    H --> I[Integration API]
+    I <--> M[Fictional insurer]
+    H --> Q[Quality reporting]
 ```
 
-1. Copy `.env.example` to `.env`. Set `GEMINI_API_KEY` and `GEMINI_MODEL` to a key and a model available to your account supporting audio input and structured JSON. Keep the key local.
-2. Restart Streamlit. Choose **Voice with Gemini** and grant microphone access on localhost or HTTPS.
-3. Record a fictional report under 5 MB. Try “My parked car was hit. Nobody was injured. The car cannot be driven.” Select **Submit to Gemini**. Confirm the original transcript, translation and suggested HIGH priority against the recording.
-
-Submission sends audio and text to Google and can incur charges. Never record actual claimants, identifiers or medical information. The app retains up to 20 drafts in session state and has no database. Clearing the session does not control provider retention.
-
-## What the handler sees
-
-| Evidence | Suggested priority |
-|---|---|
-| Injury or undrivable vehicle explicitly reported | HIGH |
-| At least one answer missing or unclear, neither affirmative | REVIEW |
-| Both explicitly denied | STANDARD |
-
-[The intake module](intake.py) validates both responses and assigns priority in Python. [Tests](test_intake.py) cover all nine combinations, malformed fields, a simulated two-call Gemini response and queue clearing. Schema checks cannot establish translation accuracy. A human must verify every draft. The demo does not dispatch assistance, adjudicate coverage or file claims.
+The planned demonstration ends at a documented API tested with a fictional insurer. Connecting live insurer systems, selling policies and providing quotes are outside scope. Authorised humans retain decisions about liability, coverage, fraud allegations and settlement.
 
 ## Authorship
 
-© 2026 Dinesan Salimkumar. Please credit the original author and do not republish this project as your own. Development included assistance from Claude, Gemini and ChatGPT. Third-party components retain their respective terms.
+© Dinesan Salimkumar. All rights reserved for original contributions. Third-party components retain their respective terms. Development included assistance from Claude, Gemini and ChatGPT.
