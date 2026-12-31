@@ -47,6 +47,32 @@ python benchmark_cloud.py openai/gpt-oss-20b --live
 python benchmark_cloud.py openai/gpt-oss-120b --live
 ```
 
-Next evaluation should separate cold and warm runs, repeat English and Spanish cases and record field correctness, unsafe follow-ups, unsupported details, failures, median latency and CPU usage. Phase 1 remains open.
+## Follow-up experiments
+
+The reusable Groq script repeated the original English 20B test in 0.59 seconds with 132 input and 198 output tokens. It again asked for administrative details first. This repeat is separate from the structured extraction experiment below.
+
+### Structured extraction and safety routing
+
+[EN-01 v2](../prompt_safety.py) asks GPT-OSS 20B for facts only. Pydantic checks the JSON structure. Python selects the priority, review urgency and next question. The English fixture and live run agreed. The [paired test](../test_multilingual.py) then sent one English and one Spanish text request to Groq.
+
+| Expected field | EN-01 observed | ES-01 observed |
+|---|---|---|
+| Location | near Manchester Airport | cerca del aeropuerto de Manchester |
+| Time | this morning | esta mañana |
+| Driver name | null | null |
+| Policyholder name | null | null |
+| Injury reported | yes | yes |
+| Vehicle undrivable | yes | yes |
+| Everyone safe now | unknown | unknown |
+
+Both reports matched 7/7 fields, including the missing names. Both produced HIGH priority, urgent human review and the same English question, “Is everyone somewhere safe right now?” The rule also displayed conditional 999 guidance. No alert was dispatched.
+
+The paired check compares routing against the same Python function applied to expected facts. Separate offline assertions check the intended decision. The result covers one fictional incident in two languages. It does not measure speech recognition, translation, Spanish reply quality or general accuracy.
+
+### Repeat the checks
+
+Run `python -m unittest -v` offline. The recorded Mac run passed seven tests in 1.965 seconds. The Streamlit context warning did not fail the queue test. With free quota confirmed, `python test_multilingual.py --live` sends two fictional reports to Groq.
+
+Next, test unseen scenarios with conflicting answers and explicit danger. Record cold and warm timings separately, CPU usage and failure rates before drawing capacity conclusions.
 
 © Dinesan Salimkumar. All rights reserved for original contributions.
