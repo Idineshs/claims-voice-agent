@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Phase chart](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
-**Phase 0 · Documentation review pending**
+**Phase 0 complete · Phase 1 under evaluation**
 
 ## Mac validation
 
@@ -37,11 +37,27 @@ GitHub Actions is configured for Python 3.12. The local cloud run does not estab
 
 The original README referenced a missing environment template. The revised guide explains local configuration directly. The old architecture document mentioned a separate microphone package and damage extraction. V1 uses Streamlit's built-in audio input and has no separate damage field. The revised diagrams reflect the code.
 
-## Handover for the next contributor
+## Phase 1 · Model evaluation and safety routing
 
-Review the documentation on the docs/v2-project-planning branch before merging. Keep v1.0.0 as the baseline. The next engineering experiment compares local text models with identical synthetic inputs. Run one model at a time. The first question is how reliably each model preserves unknown safety answers.
+Phase 0 documentation merged in [PR #3](https://github.com/Idineshs/multilingual-ai-claims-platform/pull/3). The feature/local-ai branch started from fc3a0ed.
 
-For each completed phase, append the commit, what changed, the technology choice, data flow, problem and fix, measured results, screenshot, remaining limitations and next step. Include an interview demonstration and a CV statement supported by the evidence.
+| Commit | Evidence |
+|---|---|
+| 4c16cf7 | Compared two local Qwen models and two Groq-hosted GPT-OSS models on a fictional motor incident. |
+| 12c4cbf | Separated structured extraction from safety routing. Verified the English example offline and live. |
+| e412bc9 | Added three offline checks and an opt-in English and Spanish comparison. Pushed to feature/local-ai. |
+
+**Mac regression run** — Seven offline tests passed in 1.965 seconds. The original four V1 checks passed alongside three checks for equivalent routing, missing vehicle condition and pausing intake when unsafe.
+
+**Live text evaluation** — The English and Spanish versions of one incident matched 14/14 expected field values. See [model evaluation](MODEL_EVALUATION.md) for the evidence and limitations.
+
+**Interview demonstration** — Show how the initial models requested administrative details before checking safety. Explain how Pydantic checks the structure of extracted facts and Python selects a safety question. Incorrect facts can still lead to an incorrect decision.
+
+**CV evidence** — Benchmarked four local and hosted model configurations and tested structured claims extraction on paired English and Spanish reports using Python and Pydantic.
+
+## Next checkpoint
+
+Review Phase 1 documentation and CI on the feature branch. Expand the evaluation with unseen cases, repeat timings and measure CPU usage. The proposed routing remains a simulation. No live insurer handover or customer deployment has been tested.
 
 **V1 demonstration** — load the Spanish fixture, explain why a missing driveability answer produces REVIEW, then show the nine-case priority test. The example demonstrates deterministic triage and preservation of uncertainty. It cannot demonstrate live translation quality.
 
