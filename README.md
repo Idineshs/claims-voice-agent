@@ -4,7 +4,7 @@
 
 [Architecture diagrams](docs/ARCHITECTURE.md) · [Phase chart and roadmap](docs/ROADMAP.md) · [Progress and test evidence](docs/PROGRESS.md)
 
-**V1 is a working prototype. V2 is in Phase 0.** Use fictional reports only. A claims handler must verify every draft.
+**V1 is a working prototype. V2 is in Phase 2.** Use fictional reports only. A claims handler must verify every draft.
 
 First Notification of Loss (FNOL) is the first report of an incident to an insurer. A caller might say nobody was hurt but leave out whether the car can be driven. This app keeps that answer unknown and prompts a handler to follow up.
 
@@ -23,6 +23,12 @@ First Notification of Loss (FNOL) is the first report of an incident to an insur
 | Both explicitly denied | STANDARD |
 
 The app cannot file a claim, dispatch help or speak back to a caller. Translation accuracy and simultaneous live calls remain unverified.
+
+## V2 development
+
+The [model evaluation](docs/MODEL_EVALUATION.md) compares local and hosted AI. In a paired English and Spanish text test, both reports matched the seven expected fields. Python applies the safety rules.
+
+The [database guide](docs/DATABASE.md) covers Neon PostgreSQL, SQLAlchemy and Alembic. A manual database test retrieved four bilingual messages across two calls for one fictional claim. The Streamlit demo still uses session memory. Run the offline tests without Neon credentials.
 
 ## Run V1 locally
 

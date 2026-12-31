@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Phase chart](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
-**Phase 0 complete · Phase 1 under evaluation**
+**Phase 2 in progress · Database foundation**
 
 ## Mac validation
 
@@ -55,9 +55,22 @@ Phase 0 documentation merged in [PR #3](https://github.com/Idineshs/multilingual
 
 **CV evidence** — Benchmarked four local and hosted model configurations and tested structured claims extraction on paired English and Spanish reports using Python and Pydantic.
 
+## Phase 2 · Database foundation
+
+Phase 1 merged in [PR #4](https://github.com/Idineshs/multilingual-ai-claims-platform/pull/4). Database implementation commit `f338838` introduced four [history tables](DATABASE.md), a verified TLS connection and migration `bd5dd3ad78e9`.
+
+| Evidence | Result |
+|---|---|
+| Neon PostgreSQL 18.7 | Retrieved CLM-DEMO-001 after reconnecting. Joined one claim to two calls, two sessions and four messages with Spanish originals and English translations. |
+| Manual integrity checks on Neon | Duplicate turn skipped, orphan call rejected and temporary claim absent after transaction rollback. |
+| Alembic | Current revision matched head. No new upgrade operations detected. |
+| Mac offline regression suite | 14 tests passed in 2.206 seconds, including seven temporary SQLite checks. |
+
+**Interview example** — Explain how a session number distinguishes reconnections within a call and how a unique turn number per session prevents duplicate messages. The reconnect case ran offline. Neon held one session per call.
+
 ## Next checkpoint
 
-Review Phase 1 documentation and CI on the feature branch. Expand the evaluation with unseen cases, repeat timings and measure CPU usage. The proposed routing remains a simulation. No live insurer handover or customer deployment has been tested.
+Review CI and the remaining database acceptance checks. Keep Streamlit integration separate until tested. Expand the evaluation with unseen cases, repeat timings and measure CPU usage. The proposed routing remains a simulation. No live insurer handover or customer deployment has been tested.
 
 **V1 demonstration** — load the Spanish fixture, explain why a missing driveability answer produces REVIEW, then show the nine-case priority test. The example demonstrates deterministic triage and preservation of uncertainty. It cannot demonstrate live translation quality.
 
