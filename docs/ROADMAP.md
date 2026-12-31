@@ -35,7 +35,7 @@ P14  Release and integration guide   ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  · 
 
 ## What each phase must demonstrate
 
-Phase 0 is in progress. Phases 1–14 are planned. Review the evidence before proceeding.
+Phase 0 and the initial Phase 1 benchmarks are complete. Phase 2 is in progress. Phases 3–14 are planned. Review the evidence before proceeding.
 
 | Phase | Deliverables and acceptance checks |
 |---|---|

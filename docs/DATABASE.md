@@ -1,6 +1,22 @@
 # Phase 2 · Motor claims database
 
-**Proposed design for Neon PostgreSQL Free** · Synthetic data only · Review before migration
+**Neon PostgreSQL · Synthetic data only**
+
+Migration `bd5dd3ad78e9` implements claims, calls, call_sessions and messages. Customers, participants, assessments and reviews remain design proposals. The example below illustrates the intended workflow.
+
+## Setup and verification
+
+Install the repository requirements in your virtual environment. For live checks use a disposable development database. Put its direct PostgreSQL URL in the ignored root .env file as DATABASE_URL. Keep credentials out of Git and screenshots. The connection module requires channel binding and verifies the server certificate and hostname using certifi. An environment variable takes precedence over the file.
+
+Run `python database.py` for a read-only connection check. Review migration scripts before running `python -m alembic upgrade head` on a new development database. Check the revision with `python -m alembic current` and compare model metadata with `python -m alembic check`. A clean comparison covers changes Alembic can detect.
+
+Run `python -m unittest -v test_database` for seven offline SQLite tests. They create temporary tables from models directly and do not execute PostgreSQL migrations.
+
+## What was verified
+
+The manual Neon run retrieved four predefined bilingual messages from two sessions across two calls for CLM-DEMO-001. Replaying an existing turn inserted no duplicate. PostgreSQL rejected an invalid claim reference on a call. A temporary claim disappeared after rollback. These checks used standalone Python commands. The Streamlit app still stores drafts in memory.
+
+The three-session reconnect example below was exercised with synthetic records in SQLite. Migration downgrade and reapplication, concurrent retries, authorisation, interruption recovery and reviewer corrections remain unverified.
 
 ## One claim, two calls
 
@@ -97,9 +113,9 @@ erDiagram
     customers o|--o{ calls : makes
 ```
 
-## What to build first
+## Implementation sequence
 
-1. **History** — Start with claims, calls, call_sessions and messages. A caller can start a call before a claim is identified. Create the first session with its call in one transaction. Introduce caller_id when customers are added.
+1. **History (implemented tables)** — The first migration includes claims, calls, call_sessions and messages. A caller can start a call before a claim is identified. Create the first session with its call in one transaction. Introduce caller_id when customers are added.
 2. **People** — Add customers and claim_participants for verified fictional identities. A customer can be a driver and a policyholder on the same claim. A caller can also be a witness. Never infer a role from “my car”. The nullable calls.caller_id references customers.customer_id.
 3. **Evidence** — Add assessments and reviews. For the first prototype each assessment refers to one caller message. A later multi-message extractor will need individual evidence links. Defer policies, vehicles, audio files and vector search until their workflows need them.
 
