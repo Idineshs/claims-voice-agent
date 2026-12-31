@@ -1,4 +1,20 @@
+# User interface
 streamlit>=1.52,<2
+
+# Data validation
 pydantic>=2.10,<3
+
+# Environment variables
 python-dotenv>=1,<2
+
+# Cloud AI providers
 google-genai>=1.30,<2
+groq==1.7.0
+
+# PostgreSQL database
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.11
+alembic==1.20.1
+
+# SSL certificate verification
+certifi==2026.11.20
