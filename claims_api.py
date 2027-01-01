@@ -258,3 +258,83 @@ def record_message(session_id: UUID, body: MessageInput) -> MessageReceipt:
             return MessageReceipt(message_id=message_id, turn_no=body.turn_no)
     except (SQLAlchemyError, ValueError, OSError):
         raise HTTPException(503, "Storage unavailable") from None
+
+
+class HistoryMessage(MessageReceipt):
+    speaker: str
+    language_code: str
+    original_text: str
+    english_translation: str | None
+    recorded_at: datetime
+
+
+class HistorySession(BaseModel):
+    session_id: UUID
+    session_no: int
+    connected_at: datetime
+    disconnected_at: datetime | None
+    messages: list[HistoryMessage] = Field(default_factory=list)
+
+
+class HistoryCall(BaseModel):
+    call_id: UUID
+    started_at: datetime
+    ended_at: datetime | None
+    sessions: list[HistorySession] = Field(default_factory=list)
+
+
+class ClaimHistory(DraftOutput):
+    calls: list[HistoryCall] = Field(default_factory=list)
+
+
+@router.get("/claims/{claim_ref}/history", responses={
+    404: {"description": "Claim not found"},
+    503: {"description": "Storage unavailable"},
+})
+def claim_history(claim_ref: str, response: Response) -> ClaimHistory:
+    """Read one fictional claim, including calls and sessions with no messages."""
+    ref = claim_ref.strip()
+    if not ref or chr(0) in ref:
+        raise HTTPException(422, "Invalid claim request")
+    response.headers["Cache-Control"] = "no-store"
+    # A single ordered query keeps the entire history in one database snapshot.
+    statement = (
+        select(
+            Claim.claim_id, Claim.claim_ref, Claim.status, Claim.created_at,
+            Call.call_id, Call.started_at, Call.ended_at,
+            CallSession.session_id, CallSession.session_no,
+            CallSession.connected_at, CallSession.disconnected_at,
+            Message.message_id, Message.turn_no, Message.speaker,
+            Message.language_code, Message.original_text,
+            Message.english_translation, Message.recorded_at,
+        )
+        .select_from(Claim)
+        .outerjoin(Call, Call.claim_id == Claim.claim_id)
+        .outerjoin(CallSession, CallSession.call_id == Call.call_id)
+        .outerjoin(Message, Message.session_id == CallSession.session_id)
+        .where(Claim.claim_ref == ref)
+        .order_by(Call.started_at, Call.call_id, CallSession.session_no, Message.turn_no)
+    )
+    history = None
+    try:
+        with get_engine().connect() as conn:
+            for row in conn.execute(statement).mappings():
+                # Each output model selects only its own fields from the joined row.
+                if history is None:
+                    history = ClaimHistory.model_validate(row)
+                if row["call_id"] is None:
+                    continue
+                if not history.calls or history.calls[-1].call_id != row["call_id"]:
+                    history.calls.append(HistoryCall.model_validate(row))
+                sessions = history.calls[-1].sessions
+                if row["session_id"] is None:
+                    continue
+                if not sessions or sessions[-1].session_id != row["session_id"]:
+                    sessions.append(HistorySession.model_validate(row))
+                if row["message_id"] is not None:
+                    sessions[-1].messages.append(HistoryMessage.model_validate(row))
+    except (SQLAlchemyError, ValueError, OSError):
+        raise HTTPException(503, "Storage unavailable") from None
+    if history is None:
+        raise HTTPException(404, "Claim not found")
+    return history
