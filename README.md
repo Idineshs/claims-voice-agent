@@ -4,7 +4,11 @@
 
 [Architecture diagrams](docs/ARCHITECTURE.md) · [Phase chart and roadmap](docs/ROADMAP.md) · [Progress and test evidence](docs/PROGRESS.md)
 
-**V1 is a working prototype. V2 is in Phase 2.** Use fictional reports only. A claims handler must verify every draft.
+**V2 Phase 3 · Local API and mock insurer.** Use fictional reports only. A claims handler must verify every draft.
+
+[Run the API demo](docs/API.md) · [Follow a request through the system](docs/ARCHITECTURE.md#phase-3-api)
+
+The FastAPI backend stores draft claims, calls, reconnections and multilingual messages in PostgreSQL. One history request returns the whole conversation. The mock insurer issues temporary receipts. The Streamlit voice prototype and AI experiments run separately.
 
 First Notification of Loss (FNOL) is the first report of an incident to an insurer. A caller might say nobody was hurt but leave out whether the car can be driven. This app keeps that answer unknown and prompts a handler to follow up.
 
