@@ -47,3 +47,26 @@ class DraftTests(unittest.TestCase):
         result = self.post(claim_ref="CLM-DEMO-002")
         self.assertEqual(result.status_code, 503)
         self.assertNotIn("private", result.text)
+
+    def test_lookup_exact_claim(self):
+        self.post(claim_ref="CLM-DEMO-001")
+        created = self.post(claim_ref="CLM-DEMO-002")
+        self.assertEqual(created.status_code, 201)
+        result = self.client.get("/api/v1/claims/CLM-DEMO-002")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json(), created.json())
+
+    def test_missing_claim(self):
+        result = self.client.get("/api/v1/claims/CLM-MISSING")
+        self.assertEqual(result.status_code, 404)
+        self.assertEqual(result.json(), {"detail": "Claim not found"})
+
+    def test_blank_reference(self):
+        self.assertEqual(self.client.get("/api/v1/claims/%20").status_code, 422)
+        self.provider.assert_not_called()
+
+    def test_lookup_storage_error(self):
+        self.provider.side_effect = ValueError("private")
+        result = self.client.get("/api/v1/claims/CLM-DEMO-002")
+        self.assertEqual(result.status_code, 503)
+        self.assertNotIn("private", result.text)
