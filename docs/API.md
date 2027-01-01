@@ -2,21 +2,20 @@
 
 [Overview](../README.md) · [Roadmap](ROADMAP.md) · [Database](DATABASE.md)
 
-**Proposed contract.** Phase 2 provides the database. These FastAPI routes still need implementation and tests. Use fictional reports only.
+**Local demonstration · Fictional data only.** Keep the server on localhost. Anyone who can reach it can access the demo records. See [how the connection works](ARCHITECTURE.md#phase-3-api).
 
-## What the demo will show
+## Run the demo
 
-A caller reports an accident in Spanish. A handler reads the original message and English translation. When the caller reconnects, the next session belongs to the same call. A later call about a witness appears under the same claim. The handler can try a fictional policy lookup and simulate submitting the draft.
+With the virtual environment active and dependencies installed, run from the repository root.
 
-```mermaid
-flowchart LR
-    Client[Local API client] --> API[FastAPI]
-    API --> DB[(Claims, calls, sessions and messages)]
-    API --> Mock[Mock insurer]
-    Mock --> Fixtures[Fictional policies and simulated receipts]
+```bash
+python -m unittest -v
+python -m uvicorn api:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Start with FastAPI's interactive documentation at `/docs` on localhost. Streamlit integration can follow once the contract passes tests. The first endpoint, `GET /health`, returns HTTP 200 and `{"status":"ok"}` without contacting Neon or an AI provider. It checks the API process only.
+Open [Swagger UI](http://127.0.0.1:8000/docs). Expand a route, choose **Try it out**, enter the values and select **Execute**. Read **Server response** for the actual result. **Example Value** shows generated documentation.
+
+`GET /health` returns `{"status":"ok"}` without checking storage. The policy fixture also works offline from Neon. For claims and new submissions, configure DATABASE_URL in the ignored .env file and apply the [database migration](DATABASE.md) to a demo database. Keep credentials out of screenshots and Git. No AI key is required.
 
 ## Draft and conversation endpoints
 
@@ -61,9 +60,16 @@ Use the returned session_id in `POST /api/v1/sessions/{session_id}/messages`.
 }
 ```
 
+### Continue the Manchester example
+
+1. For a fresh run use an unused claim reference. If CLM-DEMO-002 already exists, read its history first. Generate a fresh request ID with `python -c "import uuid; print(uuid.uuid4())"` for each new call.
+2. Reconnect using `POST /api/v1/calls/{call_id}/sessions` with `{"session_no":2}`. A new session closes the previous open one at the reconnect time. Retrying 2 returns the same ID with 200. Skipping a number or extending an ended call returns 409.
+3. Post messages to the open session. Supply the original text and any translation yourself. A closed session or duplicate turn returns 409. Use positive turn numbers in conversation order. The endpoint allows gaps.
+4. Retrieve [the example history](http://127.0.0.1:8000/api/v1/claims/CLM-DEMO-002/history). In the recorded run, call one contained an empty session followed by two bilingual turns in session two. Call two contained one empty session.
+
 ## Mock insurer contract
 
-Keep the simulator separate from the four database tables. Use an in-memory fixture for policy POL-DEMO-001 and a temporary receipt store. No request reaches an insurer.
+The fixture and receipts live in the local Python process. A submission reads the claim from PostgreSQL. No insurer or AI service receives a request.
 
 | Method and full path | Behaviour |
 |---|---|
@@ -72,20 +78,25 @@ Keep the simulator separate from the four database tables. Use an in-memory fixt
 
 Return 200 and the same receipt for an identical retry. Return 409 if the same request_id carries different data. Receipt history resets when the simulator restarts. A receipt leaves the local claim status unchanged. The review flag demonstrates a manual step and cannot authenticate a handler.
 
-## Validation and boundaries
+### Try a simulated submission
 
-- Use Pydantic to reject extra fields, blank required strings, malformed UUIDs, nonpositive sequence numbers and speakers outside caller, assistant and handler.
-- Return 422 for invalid input or missing review confirmation, 404 for missing records, 409 for duplicate claim references, session numbers or turns, and 503 for unavailable storage. Return safe error codes without raw input, database details or credentials.
-- Bind to 127.0.0.1. Add authentication and record-level permissions before shared access. Knowing a claim reference does not establish access rights.
-- Keep AI evaluation separate and opt-in. Never forward stored messages automatically to a cloud model. Humans retain responsibility for liability, coverage, fraud review and settlement.
+After reviewing the fictional draft, use the following body in Swagger UI. The client supplies the review flag. It cannot prove that a handler reviewed the claim.
 
-## Acceptance tests
+```json
+{
+  "claim_ref": "CLM-DEMO-002",
+  "policy_ref": "POL-DEMO-001",
+  "request_id": "713ba275-84d9-4db2-89f7-4900df847ac1",
+  "review_confirmed": true
+}
+```
 
-1. Check health with database and AI credentials absent.
-2. Create a draft, start a call, reconnect, save bilingual turns and verify ordered history across two calls.
-3. Interleave two fictional claims with separate sessions. Verify each history contains only its own messages.
-4. Test invalid input, unknown parents, duplicate turns, repeated call requests and conflicting retries. Force first-session creation to fail and verify rollback.
-5. Check known and unknown policies, missing review confirmation, successful mock submission and receipt replay. Confirm no external insurer traffic.
-6. Run automated tests against isolated test storage. Verify concurrent retries separately on disposable PostgreSQL before claiming concurrency support.
+Expect 201 with a simulated receipt. Repeat unchanged for 200 with the same receipt. Change the claim reference with the same ID for 409. A missing or false confirmation returns 422. A restart or code reload clears receipts. Use one server process for this demonstration.
+
+## Validation and limits
+
+- Missing records return 404, invalid input returns 422 and unavailable claim storage returns 503. A duplicate draft or message returns 409. Call and submission retries have their own replay rules above.
+- Use [the test evidence](PROGRESS.md) to distinguish local checks from manual Neon results. SQLite cannot establish PostgreSQL concurrency behaviour.
+- The API stores supplied text. It does not transcribe, translate, place calls, close calls or dispatch assistance. Groq experiments remain separate. Authorised humans retain liability, coverage, fraud and settlement decisions.
 
 © Dinesan Salimkumar. All rights reserved for original contributions.

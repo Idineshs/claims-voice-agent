@@ -24,7 +24,54 @@ flowchart TD
 
 The offline path builds validated objects from fixed values. The voice path rejects empty or oversized clips. Provider or validation failures also leave the queue unchanged. A valid field can still be factually wrong. A handler must compare the draft with the caller's account.
 
+## Phase 3 API
+
+The solid arrows below show the current local demo. The [endpoint guide](API.md) includes the request bodies. The V1 Streamlit app and Groq experiments run independently.
+
+```mermaid
+flowchart TD
+    Browser[Swagger UI in the browser] -->|HTTP on localhost| Server[Uvicorn]
+    Server --> API[FastAPI and Pydantic validation]
+    API -->|/api/v1| Claims[Claims and conversation routes]
+    Claims --> SQL[SQLAlchemy and psycopg]
+    SQL -->|Verified TLS| Neon[(Neon PostgreSQL)]
+    API -->|/mock/v1| Mock[Insurer simulator]
+    Mock --> Policy[Fictional policy fixture]
+    Mock -->|Read claim for submission| Claims
+    Mock --> Memory[Temporary receipts in process memory]
+```
+
+### How a handler retrieves a conversation
+
+A fictional caller reports a collision near Manchester Airport in Spanish. The connection drops. The caller reconnects and the handler wants to read the exchange.
+
+```mermaid
+sequenceDiagram
+    participant H as Handler using Swagger UI
+    participant A as Uvicorn and FastAPI
+    participant D as PostgreSQL
+    participant M as Local simulator
+    H->>A: GET /api/v1/claims/CLM-DEMO-002/history
+    A->>D: Select the claim and join calls, sessions and messages
+    D-->>A: Ordered rows including empty sessions
+    A-->>H: 200 JSON with original text and supplied translations
+    H->>A: GET /mock/v1/policies/POL-DEMO-001
+    A->>M: Check fictional reference
+    M-->>H: Simulated policy via API
+    H->>A: POST /mock/v1/submissions with review confirmed
+    A->>M: Validate submission and check request ID
+    M->>D: Read claim through the claims module on first submission
+    D-->>M: Existing draft
+    M-->>H: Temporary receipt via API
+```
+
+Swagger UI reads the OpenAPI description and acts as a client. Uvicorn receives the HTTP request. FastAPI matches the method and path, validates inputs and calls Python. SQLAlchemy builds a parameterised query and psycopg communicates with Neon. The backend groups rows into calls, sessions and turns. The browser receives JSON and never needs the database password.
+
+An insurer could build a client against the same documented HTTP contract. A real deployment would need authentication, permissions per claim, audit records, privacy controls and an approved integration. Here the simulator runs inside the same server. No external insurer receives data. The policy lookup cannot establish ownership or coverage.
+
 ## V2 · Proposed application
+
+
 
 Start with one Python application. The boxes describe responsibilities that can be tested separately. Keep Streamlit during development and introduce the public web interface after backend validation.
 

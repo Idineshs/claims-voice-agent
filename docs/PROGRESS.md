@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Phase chart](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
-**Phase 2 in progress · Database foundation**
+**Phase 3 · Backend API and mock insurer**
 
 ## Mac validation
 
@@ -68,9 +68,24 @@ Phase 1 merged in [PR #4](https://github.com/Idineshs/multilingual-ai-claims-pla
 
 **Interview example** — Explain how a session number distinguishes reconnections within a call and how a unique turn number per session prevents duplicate messages. The reconnect case ran offline. Neon held one session per call.
 
+## Phase 3 · Backend API and mock insurer
+
+The Mac run through commit `052bda1` passed **58 tests in 2.103 seconds**. This local suite and the following manual Swagger checks provide separate evidence. See the [API walkthrough](API.md).
+
+| Manual check | Observed result |
+|---|---|
+| Draft creation and lookup | CLM-DEMO-002 retained its ID, timestamp and draft status. Duplicate, blank and unknown references returned 409, 422 and 404 respectively. |
+| Calls and retries | A repeated request returned the original call and session. A fresh request created a second call. |
+| Reconnection | Session 2 retained its ID on retry. Skipping to 4 was rejected. |
+| Messages | Two manually supplied Spanish turns and English translations were saved. A repeated turn was rejected. |
+| History | Two calls, three sessions and two ordered messages. Both calls had no end time. Two sessions had no messages. |
+| Simulator | POL-DEMO-001 was found. A retry returned the same simulated receipt. A false review flag was rejected. |
+
+The offline tests also checked isolation between claims, rollback, storage failures and preservation of draft status after simulation. The simulator only checks a supplied flag. No reviewer identity was verified.
+
 ## Next checkpoint
 
-Review CI and the remaining database acceptance checks. Keep Streamlit integration separate until tested. Expand the evaluation with unseen cases, repeat timings and measure CPU usage. The proposed routing remains a simulation. No live insurer handover or customer deployment has been tested.
+Check CI and review the branch before merging. Live concurrency, authenticated access, call closure and automatic speech processing remain unverified. Phase 4 will evaluate speech recognition on synthetic clips.
 
 **V1 demonstration** — load the Spanish fixture, explain why a missing driveability answer produces REVIEW, then show the nine-case priority test. The example demonstrates deterministic triage and preservation of uncertainty. It cannot demonstrate live translation quality.
 
