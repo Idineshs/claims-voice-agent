@@ -4,7 +4,7 @@ from datetime import datetime
 from functools import lru_cache
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from database import build_engine
-from models import Claim
+from models import Call, CallSession, Claim
 
 
 class SafeRoute(APIRoute):
@@ -91,3 +91,59 @@ def get_claim(claim_ref: str) -> DraftOutput:
     if row is None:
         raise HTTPException(404, "Claim not found")
     return DraftOutput.model_validate(dict(row))
+
+
+class CallInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request_id: UUID
+
+
+class CallStart(BaseModel):
+    call_id: UUID
+    session_id: UUID
+    session_no: int = 1
+
+
+@router.post("/claims/{claim_ref}/calls", status_code=201, responses={
+    200: {"model": CallStart, "description": "Original call and first session"},
+    404: {"description": "Claim not found"},
+    409: {"description": "Request ID already used for another claim"},
+    503: {"description": "Storage unavailable"},
+})
+def start_call(claim_ref: str, body: CallInput, response: Response) -> CallStart:
+    """Use a new UUID per fictional call. Reuse it only to retry that call."""
+    ref = claim_ref.strip()
+    if not ref or chr(0) in ref:
+        raise HTTPException(422, "Invalid claim request")
+    try:
+        with get_engine().begin() as conn:
+            claim_id = conn.scalar(select(Claim.claim_id).where(Claim.claim_ref == ref))
+            if claim_id is None:
+                raise HTTPException(404, "Claim not found")
+
+            # The unique request_id determines which transaction creates the call.
+            call_id = conn.scalar(
+                insert(Call).values(claim_id=claim_id, request_id=body.request_id)
+                .on_conflict_do_nothing(index_elements=["request_id"])
+                .returning(Call.call_id)
+            )
+            if call_id is not None:
+                session_id = conn.scalar(
+                    insert(CallSession).values(call_id=call_id, session_no=1)
+                    .returning(CallSession.session_id)
+                )
+            else:
+                call_id, owner = conn.execute(
+                    select(Call.call_id, Call.claim_id).where(Call.request_id == body.request_id)
+                ).one()
+                if owner != claim_id:
+                    raise HTTPException(409, "Request ID already used for another claim")
+                session_id = conn.execute(
+                    select(CallSession.session_id).where(
+                        CallSession.call_id == call_id, CallSession.session_no == 1
+                    )
+                ).scalar_one()
+                response.status_code = 200
+            return CallStart(call_id=call_id, session_id=session_id)
+    except (SQLAlchemyError, ValueError, OSError):
+        raise HTTPException(503, "Storage unavailable") from None
