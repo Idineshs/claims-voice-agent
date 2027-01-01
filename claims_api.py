@@ -2,18 +2,19 @@
 """Local demonstration with fictional reports only."""
 from datetime import datetime
 from functools import lru_cache
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from database import build_engine
-from models import Call, CallSession, Claim
+from models import Call, CallSession, Claim, Message
 
 
 class SafeRoute(APIRoute):
@@ -199,5 +200,61 @@ def reconnect(call_id: UUID, body: ReconnectInput, response: Response) -> CallSt
                 ).values(disconnected_at=new.connected_at)
             )
             return CallStart(call_id=call_id, session_id=new.session_id, session_no=number)
+    except (SQLAlchemyError, ValueError, OSError):
+        raise HTTPException(503, "Storage unavailable") from None
+
+
+class MessageInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    turn_no: int = Field(strict=True, ge=1, le=2147483647, examples=[1])
+    speaker: Literal["caller", "assistant", "handler"]
+    language_code: str = Field(examples=["es"])
+    original_text: str = Field(examples=["He encontrado un testigo."])
+    english_translation: str | None = Field(default=None, examples=["I found a witness."])
+
+    @field_validator("language_code", "original_text", "english_translation")
+    @classmethod
+    def validate_text(cls, value: str | None) -> str | None:
+        if value is not None and (not value.strip() or chr(0) in value):
+            raise ValueError("Expected nonblank text")
+        return value
+
+
+class MessageReceipt(BaseModel):
+    message_id: UUID
+    turn_no: int
+
+
+@router.post("/sessions/{session_id}/messages", status_code=201, responses={
+    404: {"description": "Session not found"},
+    409: {"description": "Session closed or turn already recorded"},
+    503: {"description": "Storage unavailable"},
+})
+def record_message(session_id: UUID, body: MessageInput) -> MessageReceipt:
+    """Store one fictional turn with an optional supplied English translation."""
+    try:
+        with get_engine().begin() as conn:
+            session = conn.execute(
+                select(CallSession.disconnected_at, Call.ended_at)
+                .join(Call, Call.call_id == CallSession.call_id)
+                .where(CallSession.session_id == session_id)
+                .with_for_update(of=Call)
+            ).one_or_none()
+            if session is None:
+                raise HTTPException(404, "Session not found")
+            # Recheck the session after acquiring the same call lock as reconnect.
+            closed = conn.scalar(select(CallSession.disconnected_at).where(
+                CallSession.session_id == session_id
+            ).with_for_update())
+            if session.ended_at is not None or closed is not None:
+                raise HTTPException(409, "Session closed")
+            message_id = conn.scalar(
+                insert(Message).values(session_id=session_id, **body.model_dump())
+                .on_conflict_do_nothing(index_elements=["session_id", "turn_no"])
+                .returning(Message.message_id)
+            )
+            if message_id is None:
+                raise HTTPException(409, "Turn already recorded")
+            return MessageReceipt(message_id=message_id, turn_no=body.turn_no)
     except (SQLAlchemyError, ValueError, OSError):
         raise HTTPException(503, "Storage unavailable") from None
