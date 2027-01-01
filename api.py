@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 from claims_api import router
+from mock_insurer import router as mock_router
 
 app = FastAPI(
     title="Multilingual AI Claims Platform",
@@ -9,6 +10,7 @@ app = FastAPI(
     version="0.1.0",
 )
 app.include_router(router)
+app.include_router(mock_router)
 
 
 @app.get("/health", tags=["System"])
