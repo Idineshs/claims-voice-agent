@@ -25,3 +25,10 @@ dbt_packages/
 
 /.agents/skills/developing-with-streamlit
 /.claude/skills/developing-with-streamlit
+
+# Speech recognition test recordings
+/test_audio/
+*.aiff
+*.aif
+*.mp3
+*.m4a
