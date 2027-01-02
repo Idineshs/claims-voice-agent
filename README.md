@@ -4,11 +4,13 @@
 
 [Architecture diagrams](docs/ARCHITECTURE.md) · [Phase chart and roadmap](docs/ROADMAP.md) · [Progress and test evidence](docs/PROGRESS.md)
 
-**V2 Phase 3 · Local API and mock insurer.** Use fictional reports only. A claims handler must verify every draft.
+**V2 Phase 4 · Speech input, claims API and mock insurer.** Use fictional reports only. A claims handler must verify every draft.
 
 [Run the API demo](docs/API.md) · [Follow a request through the system](docs/ARCHITECTURE.md#phase-3-api)
 
-The FastAPI backend stores draft claims, calls, reconnections and multilingual messages in PostgreSQL. One history request returns the whole conversation. The mock insurer issues temporary receipts. The Streamlit voice prototype and AI experiments run separately.
+The FastAPI backend stores draft claims, calls, reconnections and multilingual messages in PostgreSQL. One history request returns the whole conversation. The mock insurer issues temporary receipts. The Streamlit prototype and text extraction experiments run separately.
+
+[Speech input](docs/API.md#speech-input) accepts a short synthetic WAV and sends it to Groq Whisper only with explicit permission. The transcript stays separate from claim records. In our [speech trials](docs/SPEECH_BENCHMARK.md), added noise changed “hit” to “hid”. Confirm the incident and injury details before using a transcript.
 
 First Notification of Loss (FNOL) is the first report of an incident to an insurer. A caller might say nobody was hurt but leave out whether the car can be driven. This app keeps that answer unknown and prompts a handler to follow up.
 

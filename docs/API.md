@@ -1,4 +1,4 @@
-# Phase 3 · Backend API and insurer simulator
+# Backend API, speech input and insurer simulator
 
 [Overview](../README.md) · [Roadmap](ROADMAP.md) · [Database](DATABASE.md)
 
@@ -15,7 +15,31 @@ python -m uvicorn api:app --host 127.0.0.1 --port 8000 --reload
 
 Open [Swagger UI](http://127.0.0.1:8000/docs). Expand a route, choose **Try it out**, enter the values and select **Execute**. Read **Server response** for the actual result. **Example Value** shows generated documentation.
 
-`GET /health` returns `{"status":"ok"}` without checking storage. The policy fixture also works offline from Neon. For claims and new submissions, configure DATABASE_URL in the ignored .env file and apply the [database migration](DATABASE.md) to a demo database. Keep credentials out of screenshots and Git. No AI key is required.
+`GET /health` returns `{"status":"ok"}` without checking storage. The policy fixture also works offline from Neon. For claims and new submissions, configure DATABASE_URL in the ignored .env file and apply the [database migration](DATABASE.md) to a demo database. Keep credentials out of screenshots and Git. Health, claims and simulator routes work without an AI key.
+
+## Speech input
+
+`POST /api/v1/transcriptions` accepts multipart form data. Use fictional audio only. Set `GROQ_API_KEY` in the ignored .env file for live transcription. Each accepted upload uses Groq quota. The server makes one request with no automatic retries.
+
+In Swagger UI, expand **Speech**, select **Try it out**, choose a file and set **allow_cloud** to true. Alternatively, run this command from the project root with the server running and your own synthetic clip available.
+
+```bash
+curl -sS http://127.0.0.1:8000/api/v1/transcriptions \
+  -F 'file=@test_audio/EN-01.wav;type=audio/wav' \
+  -F 'allow_cloud=true'
+```
+
+Use mono 16 kHz 16-bit PCM WAV, up to 30 seconds and 1,000,000 file bytes. The form defaults to false. Even with false, the browser sends the file to the local backend, which rejects it before contacting Groq.
+
+| HTTP | Meaning |
+|---|---|
+| 200 | JSON with text, language, model, audio_seconds, processing_seconds and human_review_required set to true |
+| 411 / 413 | Missing or unsupported length, or size or duration limit exceeded |
+| 415 / 422 | Invalid format, empty or incomplete audio, missing file or missing consent |
+| 429 | Provider rate or quota limit |
+| 502 / 503 / 504 | Provider failure or incomplete result, missing configuration or timeout |
+
+Processing time measures the server-side provider step. The review flag signals that a person should verify the result. It does not record approval. No transcript is automatically added to a conversation.
 
 ## Draft and conversation endpoints
 
@@ -97,6 +121,6 @@ Expect 201 with a simulated receipt. Repeat unchanged for 200 with the same rece
 
 - Missing records return 404, invalid input returns 422 and unavailable claim storage returns 503. A duplicate draft or message returns 409. Call and submission retries have their own replay rules above.
 - Use [the test evidence](PROGRESS.md) to distinguish local checks from manual Neon results. SQLite cannot establish PostgreSQL concurrency behaviour.
-- The API stores supplied text. It does not transcribe, translate, place calls, close calls or dispatch assistance. Groq experiments remain separate. Authorised humans retain liability, coverage, fraud and settlement decisions.
+- The messages endpoint stores supplied text. Translation, telephone calls, call closure and assistance dispatch remain outside this API. Authorised humans retain liability, coverage, fraud and settlement decisions.
 
 © Dinesan Salimkumar. All rights reserved for original contributions.
