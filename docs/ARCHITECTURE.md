@@ -26,7 +26,7 @@ The offline path builds validated objects from fixed values. The voice path reje
 
 ## Phase 3 API
 
-The solid arrows below show the current local demo. The [endpoint guide](API.md) includes the request bodies. The V1 Streamlit app and Groq experiments run independently.
+The solid arrows below show the current local demo. The [endpoint guide](API.md) includes the request bodies. The V1 Streamlit app and text extraction experiments run independently.
 
 ```mermaid
 flowchart TD
@@ -68,6 +68,23 @@ sequenceDiagram
 Swagger UI reads the OpenAPI description and acts as a client. Uvicorn receives the HTTP request. FastAPI matches the method and path, validates inputs and calls Python. SQLAlchemy builds a parameterised query and psycopg communicates with Neon. The backend groups rows into calls, sessions and turns. The browser receives JSON and never needs the database password.
 
 An insurer could build a client against the same documented HTTP contract. A real deployment would need authentication, permissions per claim, audit records, privacy controls and an approved integration. Here the simulator runs inside the same server. No external insurer receives data. The policy lookup cannot establish ownership or coverage.
+
+## Phase 4 speech input
+
+```mermaid
+flowchart TD
+    A[Swagger UI or curl] -->|Synthetic WAV| B[Local FastAPI upload]
+    B --> C{Cloud permission?}
+    C -->|No| D[Reject locally]
+    C -->|Yes| E{Valid short PCM WAV?}
+    E -->|No| D
+    E -->|Yes| F[Rebuild audio in memory and close upload]
+    F -->|clip.wav| G[Groq Whisper Large V3 Turbo]
+    G --> H[Transcript and language]
+    H --> I[JSON response for human review]
+```
+
+The speech endpoint needs no database connection. It strips the original filename and extra WAV metadata before sending audio. The audio itself can still identify a speaker. A future integration must define who verifies a transcript before saving it. See [speech limits](API.md#speech-input).
 
 ## V2 · Proposed application
 

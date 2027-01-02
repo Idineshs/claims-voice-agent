@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Phase chart](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
-**Phase 3 · Backend API and mock insurer**
+**Phase 4 · Speech input and evaluation**
 
 ## Mac validation
 
@@ -83,9 +83,15 @@ The Mac run through commit `052bda1` passed **58 tests in 2.103 seconds**. This 
 
 The offline tests also checked isolation between claims, rollback, storage failures and preservation of draft status after simulation. The simulator only checks a supplied flag. No reviewer identity was verified.
 
+## Phase 4 · Speech input
+
+- The Mac suite passed 71 tests in 2.427 seconds, including five benchmark and eight speech API tests. Automated speech API tests used a mocked provider.
+- Live checks covered denied cloud permission and five successful uploads. The [results](SPEECH_BENCHMARK.md) include two Spanish voices, English with and without noise, and a Hindi injury error.
+- Git tracked no files under test_audio. All seven WAV and six AIFF files were ignored. A separate temporary copy disappeared when the Python context exited. The source recording remained available.
+
 ## Next checkpoint
 
-Check CI and review the branch before merging. Live concurrency, authenticated access, call closure and automatic speech processing remain unverified. Phase 4 will evaluate speech recognition on synthetic clips.
+Check CI and review the branch. Local whisper.cpp Base comparison remains pending. Live concurrency, authenticated access and call closure remain open.
 
 **V1 demonstration** — load the Spanish fixture, explain why a missing driveability answer produces REVIEW, then show the nine-case priority test. The example demonstrates deterministic triage and preservation of uncertainty. It cannot demonstrate live translation quality.
 

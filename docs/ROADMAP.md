@@ -35,7 +35,7 @@ P14  Release and integration guide   ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  · 
 
 ## What each phase must demonstrate
 
-Phase 3 now includes a local API and insurer simulator. [Validation evidence](PROGRESS.md) covers the fictional workflow. Concurrent PostgreSQL retries and access controls remain open. Phase 4 targets speech input.
+Phase 3 now includes a local API and insurer simulator. [Validation evidence](PROGRESS.md) covers the fictional workflow. Concurrent PostgreSQL retries and access controls remain open. Phase 4 has a working cloud transcription route and [synthetic speech results](SPEECH_BENCHMARK.md). The planned local whisper.cpp Base comparison remains open.
 
 | Phase | Deliverables and acceptance checks |
 |---|---|
